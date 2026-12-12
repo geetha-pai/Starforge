@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OrbitSpin Digital Twin</title>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#111a2a;--panel-raised:#172338;--line:#26354b;--ink:#e7eef9;--dim:#91a2ba;
+--act:#42d4ff;--pred:#ff865e;--cmd:#b9a2ff;--ok:#20c997;--warn:#ffbd4a;--bad:#ff5d73;--glow:rgba(66,212,255,.16)}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 18% 0%,#14243a 0,transparent 42%),var(--bg);color:var(--ink);font:14px/1.4 "Avenir Next","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:14px 20px;border-bottom:1px solid var(--line);background:rgba(12,19,32,.92);box-shadow:0 6px 24px rgba(0,0,0,.24)}
+h1{font-size:19px;margin:0;font-weight:750;letter-spacing:.02em;color:#f5f8ff}
+h1 small{font-weight:400;color:var(--dim);margin-left:8px}
+#conn{margin-left:auto;color:var(--dim);font-size:13px}
+#badge{padding:5px 14px;border:1px solid rgba(32,201,151,.28);border-radius:999px;font-weight:700;color:#a8ffe1;background:rgba(32,201,151,.14);min-width:150px;text-align:center;box-shadow:0 0 18px rgba(32,201,151,.08)}
+#badge.f1{color:#241700;background:#ffbd4a;border-color:#ffd783}#badge.f2{color:#fff;background:#d83d58;border-color:#ff7184}
+main{display:grid;grid-template-columns:minmax(320px,5fr) 7fr;gap:14px;padding:14px;height:calc(100vh - 66px)}
+.col{display:flex;flex-direction:column;gap:12px;min-height:0}
+.panel{background:linear-gradient(145deg,rgba(20,31,49,.98),rgba(14,22,36,.98));border:1px solid var(--line);border-radius:10px;min-height:0;position:relative;box-shadow:0 8px 26px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.025)}
+.panel h2{position:absolute;top:10px;left:14px;margin:0;font-size:12px;font-weight:650;color:#a9bad1;letter-spacing:.025em;z-index:2}
+#view{flex:1;overflow:hidden}
+#view canvas{display:block;width:100%;height:100%}
+#legend{position:absolute;bottom:10px;left:14px;font-size:12px;color:#b8c6d9;z-index:2}
+#legend b{display:inline-block;width:10px;height:10px;margin:0 4px 0 10px;border-radius:2px}
+#legend b:first-child{margin-left:0}
+#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);overflow:hidden;border-radius:10px}
+.card{background:var(--panel);padding:11px 13px;transition:background .18s ease}
+.card:hover{background:var(--panel-raised)}
+.card span{display:block;font-size:12px;color:var(--dim)}
+.card strong{font-size:21px;font-weight:650;color:#f2f7ff}.card em{font-style:normal;font-size:12px;color:var(--dim);margin-left:3px}
+#ctrl{padding:12px;display:grid;gap:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row label{font-size:12px;color:var(--dim);min-width:92px}
+button,input[type=number]{font:inherit;border:1px solid #33445d;background:#18253a;color:var(--ink);border-radius:6px;padding:6px 12px;transition:border-color .15s ease,background .15s ease,box-shadow .15s ease}
+button{cursor:pointer}button:hover{border-color:var(--act);background:#20324a;box-shadow:0 0 0 2px var(--glow)}
+button[data-cmd],#cmdGo{color:#d9f7ff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--act);outline-offset:2px}
+input[type=number]{width:84px}
+input[type=range]{flex:1;min-width:120px;accent-color:var(--pred)}
+#dval{min-width:78px;text-align:right}
+.plots{display:grid;grid-template-rows:repeat(3,1fr);gap:12px}
+.gallery{margin:0 14px 14px;padding:18px;background:linear-gradient(145deg,rgba(20,31,49,.98),rgba(14,22,36,.98));border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 26px rgba(0,0,0,.2)}
+.gallery h2{margin:0 0 14px;font-size:16px;color:#e7eef9}
+.gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.gallery figure{margin:0;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#0b111c;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.gallery figure:hover{transform:translateY(-2px);border-color:#3a5775;box-shadow:0 8px 22px rgba(0,0,0,.24)}
+.gallery img{display:block;width:100%;height:280px;object-fit:contain;background:#f8fafc}
+.gallery figcaption{padding:10px 12px;color:var(--dim);font-size:13px}
+.gallery figcaption strong{display:block;margin-bottom:3px;color:var(--ink);font-size:14px}
+@media(max-width:900px){main{grid-template-columns:1fr;height:auto}#view{height:320px;flex:none}.plots{grid-template-rows:none}.plots .panel{height:240px}}
+@media(max-width:700px){.gallery-grid{grid-template-columns:1fr}.gallery img{height:auto;max-height:360px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>OrbitSpin<small>digital twin</small></h1>
+  <div id="badge">Nominal</div>
+  <div id="conn">Connecting…</div>
+</header>
+<main>
+  <div class="col">
+    <div class="panel" id="view">
+      <h2>Platform orientation (yaw)</h2>
+      <div id="legend"><b style="background:var(--ink)"></b>Actual platform<b style="background:var(--pred)"></b>Twin prediction (ghost)</div>
+    </div>
+    <div class="panel" id="stats"></div>
+    <div class="panel" id="ctrl">
+      <div class="row"><label>Command</label>
+        <button data-cmd="0">0°</button><button data-cmd="90">+90°</button><button data-cmd="-90">−90°</button>
+        <input type="number" id="cmdIn" value="45" step="5" aria-label="Custom angle in degrees"><button id="cmdGo">Send angle</button>
+      </div>
+      <div class="row"><label for="dist">Disturbance</label>
+        <input type="range" id="dist" min="-0.03" max="0.03" step="0.001" value="0">
+        <span id="dval">0.000 N·m</span><button id="distZero">Clear</button>
+      </div>
+    </div>
+  </div>
+  <div class="plots">
+    <div class="panel"><h2>Angle (°)</h2><div id="pAngle" style="height:100%"></div></div>
+    <div class="panel"><h2>Residual: actual − predicted (°)</h2><div id="pRes" style="height:100%"></div></div>
+    <div class="panel"><h2>Wheel speed and PID output</h2><div id="pWheel" style="height:100%"></div></div>
+  </div>
+</main>
+<section class="gallery" aria-labelledby="gallery-title">
+  <h2 id="gallery-title">OrbitSpin project images</h2>
+  <div class="gallery-grid">
+    <figure>
+      <img src="assets/platform-status.png" alt="OrbitSpin platform status showing 2.4 degree yaw and nominal operation">
+      <figcaption><strong>Platform status</strong>Platform orientation and nominal status.</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/motor-torque.png" alt="Motor torque response plot over 30 seconds">
+      <figcaption><strong>Motor torque</strong>Torque response during the test sequence.</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/yaw-twin-response.png" alt="Yaw tracking, residual, disturbance, and wheel speed plots comparing the platform and digital twin">
+      <figcaption><strong>Platform vs. digital twin</strong>Yaw tracking, residual, disturbance window, and wheel speed.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
+<script src="model.js"></script>
+<script>
+/* ---------- Message format expected from server.py (one JSON per sample) ----------
+ {t:sec, theta:deg, theta_pred:deg, theta_cmd:deg, omega:deg/s,
+  wheel_rpm:rpm, pid_out:-1..1, residual:deg, rms:deg, flag:0|1|2}
+ flag: 0 nominal, 1 disturbance, 2 model mismatch
+ Dashboard -> server: {type:"cmd", value:deg}  {type:"dist", value:N·m}
+------------------------------------------------------------------------------- */
+const localHost = ["localhost", "127.0.0.1"].includes(location.hostname);
+const WS_URL = new URLSearchParams(location.search).get("ws") ||
+  (localHost ? "ws://localhost:8765" : "");
+const MAXPTS = 400, D2R = Math.PI / 180;
+const ROTOR_SPIN_SCALE = .05;  // 3D rotor turns at this fraction of real speed (0 = keep it still)
+const ROTOR_MIN_RPM = 150;     // below this the 3D rotor stays still (stat cards still show the real rpm)
+const YAW_SIGN = -1;   // 3D view only: +1 = counter-clockwise seen from above, -1 = clockwise
+const C = {act:"#42d4ff", pred:"#ff865e", cmd:"#b9a2ff"};
+const FLAGS = ["Nominal","Disturbance detected","Model mismatch"];
+const $ = id => document.getElementById(id);
+let send = () => {}, last = null, demoOn = false;
+
+/* ---------- Stat cards ---------- */
+const cards = [["s_th","Actual angle","°"],["s_pr","Predicted angle","°"],["s_rm","Error (RMS)","°"],
+               ["s_w","Angular velocity","°/s"],["s_rpm","Wheel speed","rpm"],["s_pid","PID output","%"]];
+$("stats").innerHTML = cards.map(c => `<div class="card"><span>${c[1]}</span><strong id="${c[0]}">–</strong><em>${c[2]}</em></div>`).join("");
+
+/* ---------- 3D view ---------- */
+const view = $("view");
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 50);
+camera.position.set(4.2, 2.8, 4.2); camera.lookAt(0, .7, 0);
+scene.add(new THREE.AmbientLight(0xffffff, .75));
+const sun = new THREE.DirectionalLight(0xffffff, .7); sun.position.set(3, 5, 2); scene.add(sun);
+const grid = new THREE.GridHelper(6, 12, 0x42617c, 0x26384d); grid.position.y = -.5; scene.add(grid);
+
+/* Real OrbitSpin CAD (web/model.js, built by tools/build_model.py).
+   pedestal = fixed base, actual = body + reaction rotor, ghost = twin's predicted body */
+const b64 = str => Uint8Array.from(atob(str), c => c.charCodeAt(0)).buffer;
+const pedestal = new THREE.Group(), actual = new THREE.Group(), ghost = new THREE.Group(), rotor = new THREE.Group();
+const ghostMat = new THREE.MeshBasicMaterial({color:0xe4572e, transparent:true, opacity:.28, depthWrite:false});
+ORBITSPIN_MODEL.forEach(p => {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(b64(p.pos)), 3));
+  geo.setIndex(new THREE.BufferAttribute(new Uint16Array(b64(p.idx)), 1));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color:p.color, roughness:.6, metalness:.15, flatShading:true}));
+  (p.group === "base" ? pedestal : p.group === "rotor" ? rotor : actual).add(mesh);
+  if (p.group === "body") ghost.add(new THREE.Mesh(geo, ghostMat));
+});
+actual.add(rotor);
+ghost.scale.setScalar(1.012);          // avoids flicker when twin and platform coincide
+scene.add(pedestal, actual, ghost);
+let rotorAngle = 0, prevT = performance.now();
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize); resize();
+
+/* ---------- Plots ---------- */
+const grid_ = "#29384e";
+const base = {paper_bgcolor:"rgba(0,0,0,0)", plot_bgcolor:"rgba(0,0,0,0)", font:{color:"#9aacc4", size:11},
+  margin:{l:50, r:50, t:30, b:30}, legend:{orientation:"h", x:1, xanchor:"right", y:1.16, font:{color:"#c8d4e4"}},
+  xaxis:{gridcolor:grid_, zerolinecolor:"#45566f", tickcolor:"#45566f", title:{text:"time (s)", standoff:4}}, yaxis:{gridcolor:grid_, zerolinecolor:"#45566f", tickcolor:"#45566f"}};
+const cfg = {responsive:true, displayModeBar:false};
+const tr = (name, color, extra = {}) => ({x:[], y:[], name, mode:"lines", line:{color, width:2}, ...extra});
+
+Plotly.newPlot("pAngle", [tr("Actual", C.act), tr("Twin", C.pred), tr("Command", C.cmd, {line:{color:C.cmd, width:1.5, dash:"dot"}})], base, cfg);
+Plotly.newPlot("pRes", [tr("Residual", C.act, {line:{color:C.act, width:1.5}}), tr("RMS", C.pred)], base, cfg);
+Plotly.newPlot("pWheel", [tr("Wheel (rpm)", C.act), tr("PID out", C.pred, {yaxis:"y2"})],
+  {...base, yaxis:{...base.yaxis}, yaxis2:{overlaying:"y", side:"right", showgrid:false, zeroline:false, range:[-1.1, 1.1]}}, cfg);
+
+const newBuf = () => ({t:[], th:[], pr:[], cm:[], rs:[], rm:[], rpm:[], pid:[]});
+let buf = newBuf();
+function flush() {
+  if (!buf.t.length) return;
+  const b = buf; buf = newBuf();
+  Plotly.extendTraces("pAngle", {x:[b.t, b.t, b.t], y:[b.th, b.pr, b.cm]}, [0, 1, 2], MAXPTS);
+  Plotly.extendTraces("pRes",   {x:[b.t, b.t], y:[b.rs, b.rm]}, [0, 1], MAXPTS);
+  Plotly.extendTraces("pWheel", {x:[b.t, b.t], y:[b.rpm, b.pid]}, [0, 1], MAXPTS);
+}
+setInterval(flush, 100);
+
+/* ---------- Incoming data ---------- */
+function handle(m) {
+  last = m;
+  buf.t.push(m.t); buf.th.push(m.theta); buf.pr.push(m.theta_pred); buf.cm.push(m.theta_cmd);
+  buf.rs.push(m.residual); buf.rm.push(m.rms); buf.rpm.push(m.wheel_rpm); buf.pid.push(m.pid_out);
+}
+const f = (v, d = 1) => (typeof v === "number" ? v.toFixed(d) : "–");
+function frame() {
+  const now = performance.now(), dtf = (now - prevT) / 1000; prevT = now;
+  if (last) {
+    if (Math.abs(last.wheel_rpm || 0) > ROTOR_MIN_RPM) rotorAngle += last.wheel_rpm * 6 * D2R * dtf * ROTOR_SPIN_SCALE;
+    rotor.rotation.y = rotorAngle;
+    actual.rotation.y = YAW_SIGN * last.theta * D2R;
+    ghost.rotation.y = YAW_SIGN * last.theta_pred * D2R;
+    $("s_th").textContent = f(last.theta); $("s_pr").textContent = f(last.theta_pred);
+    $("s_rm").textContent = f(last.rms, 2); $("s_w").textContent = f(last.omega);
+    $("s_rpm").textContent = f(last.wheel_rpm, 0); $("s_pid").textContent = f(last.pid_out * 100, 0);
+    const fl = last.flag || 0;
+    $("badge").textContent = FLAGS[fl]; $("badge").className = fl ? "f" + fl : "";
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+frame();
+
+/* ---------- Controls ---------- */
+document.querySelectorAll("[data-cmd]").forEach(b => b.onclick = () => send({type:"cmd", value:+b.dataset.cmd}));
+$("cmdGo").onclick = () => send({type:"cmd", value:+$("cmdIn").value});
+$("dist").oninput = e => { $("dval").textContent = (+e.target.value).toFixed(3) + " N·m"; send({type:"dist", value:+e.target.value}); };
+$("distZero").onclick = () => { $("dist").value = 0; $("dist").oninput({target:$("dist")}); };
+
+/* ---------- Live connection (falls back to demo if no server) ---------- */
+function setMode(text) { $("conn").textContent = text; }
+function startLive() {
+  if (!WS_URL) return startDemo();
+  let opened = false, ws;
+  try { ws = new WebSocket(WS_URL); } catch (e) { return startDemo(); }
+  const timer = setTimeout(() => { if (!opened) ws.close(); }, 1500);
+  ws.onopen = () => { opened = true; clearTimeout(timer); setMode("Live: " + WS_URL); send = o => ws.readyState === 1 && ws.send(JSON.stringify(o)); };
+  ws.onmessage = e => handle(JSON.parse(e.data));
+  ws.onclose = () => {
+    if (!opened) return startDemo();
+    setMode("Disconnected, retrying…"); setTimeout(startLive, 2000);
+  };
+}
+
+/* ---------- Demo mode: built-in simulation so you can test the UI alone ---------- */
+function startDemo() {
+  if (demoOn) return; demoOn = true;
+  setMode("Demo mode: simulated data, no server found");
+  const dt = .02, Kp = .06, Kd = .03, TMAX = .05, JW = .0004;
+  const mk = (J, b) => ({th:0, w:0, ww:0, J, b});
+  const truth = mk(.0110, .0025), twin = mk(.0100, .0010);   // twin is slightly wrong on purpose
+  let cmd = 0, dist = 0, t = 0, win = [];
+  send = o => { if (o.type === "cmd") cmd = o.value; if (o.type === "dist") dist = o.value; };
+  setTimeout(() => cmd = 90, 1000);
+  const step = (s, d) => {
+    const u = Math.max(-TMAX, Math.min(TMAX, Kp * (cmd * D2R - s.th) - Kd * s.w));
+    s.w += (u - s.b * s.w + d) / s.J * dt; s.th += s.w * dt; s.ww += -u / JW * dt;
+    return u;
+  };
+  setInterval(() => {
+    const u = step(truth, dist); step(twin, 0);
+    const meas = truth.th / D2R + (Math.random() - .5) * .3, pred = twin.th / D2R, res = meas - pred;
+    win.push(res * res); if (win.length > 25) win.shift();
+    const rms = Math.sqrt(win.reduce((a, b) => a + b, 0) / win.length);
+    const flag = rms > 1.5 ? (Math.abs(dist) > 1e-4 ? 1 : 2) : 0;
+    t += dt;
+    handle({t, theta:meas, theta_pred:pred, theta_cmd:cmd, omega:truth.w / D2R,
+            wheel_rpm:truth.ww * 60 / (2 * Math.PI), pid_out:u / TMAX, residual:res, rms, flag});
+  }, dt * 1000);
+}
+
+startLive();
+</script>
+</body>
+</html>
